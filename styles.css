@@ -1,5 +1,5 @@
 /* All dimensions describe the 1230px composition. The root scales it as one object. */
-html { font-size: clamp(16px, calc(100vw * 16 / 1230), calc(16px * 1920 / 1230)); scrollbar-width: none; }
+html { font-size: clamp(16px, calc(calc(100 * var(--suite-vw)) * 16 / 1230), calc(16px * 1920 / 1230)); scrollbar-width: none; }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--page); font: .8125rem/1.5 var(--font-body); }
 button, input, textarea, select { font: inherit; color: inherit; }
