@@ -499,7 +499,7 @@ window.XHS = window.XHS || {};
     else if (action === 'copy-transcript') copyText(note.transcript);
     else if (action === 'topic') topicPicker(id, button.closest('.preview-inner'));
     else if (action === 'arch' || action === 'unarch') { action === 'arch' ? X.store.archive([id]) : X.store.unarchive([id]); selectedIds.delete(id); renderLibrary(); scheduleSync(); setStatus(action === 'arch' ? T('已归档', 'Archived') : T('已取出', 'Restored'), 'ok', [rememberUndo(function () { action === 'arch' ? X.store.unarchive([id]) : X.store.archive([id]); renderLibrary(); scheduleSync(); })]); }
-    else if (action === 'del' && confirm(T('删除这篇笔记？', 'Delete this note?'))) { X.store.remove(id); selectedIds.delete(id); if (els.noteDlg.open) els.noteDlg.close(); renderLibrary(); scheduleSync(); }
+    else if (action === 'del' && confirm(T('删除这篇笔记？', 'Delete this note?'))) { X.store.remove(id); lastUndo = null; selectedIds.delete(id); if (els.noteDlg.open) els.noteDlg.close(); renderLibrary(); scheduleSync(); }
     else if (action === 'fiximg') { if (demo) { X.store.update(id, { demoExpired: false }); renderLibrary(); setStatus(T('演示回放 · 图片已修复', 'Demo replay · Images repaired'), 'ok'); } else fixNoteImages(id).then(function () { renderLibrary(); scheduleSync(); }).catch(function (error) { setStatus(error.message, 'err'); }); }
     else if (action === 'save-text') {
       var container = button.closest('.note-editor');
@@ -532,8 +532,8 @@ window.XHS = window.XHS || {};
     if (action === 'cancel-edit') { editingCompId = null; openRead(c.id, readOpener); }
     if (action === 'add') { closeRead(); activePlace = 'saved'; renderLibrary(); els.addToComp.value = c.id; els.existingGuide.textContent = c.title; els.newGuide.setAttribute('aria-pressed', 'false'); els.existingGuide.setAttribute('aria-pressed', 'true'); }
     if (action === 'reorg' && confirm(T('重新整理这篇合集？会去重、合并与重排。', 'Re-organize this guide? It will de-duplicate, merge and reorder the text.'))) { closeRead(); runConsolidate(c, true); }
-    if (action === 'arch' || action === 'unarch') { X.store.saveComp(Object.assign({}, c, { archived: action === 'arch' })); closeRead(); renderLibrary(); scheduleSync(); }
-    if (action === 'del' && confirm(T('删除这篇合集？', 'Delete this guide?'))) { X.store.removeComp(c.id); closeRead(); renderLibrary(); scheduleSync(); }
+    if (action === 'arch' || action === 'unarch') { X.store.saveComp(Object.assign({}, c, { archived: action === 'arch' })); lastUndo = null; closeRead(); renderLibrary(); scheduleSync(); }
+    if (action === 'del' && confirm(T('删除这篇合集？', 'Delete this guide?'))) { X.store.removeComp(c.id); lastUndo = null; closeRead(); renderLibrary(); scheduleSync(); }
   }
   function bind() {
     els.captureForm.addEventListener('submit', function (event) { event.preventDefault(); onFetch(); });
@@ -583,7 +583,7 @@ window.XHS = window.XHS || {};
       if (button.dataset.dim) { if (button.dataset.dim === 'platform') activePlatform = button.dataset.val; else activeType = button.dataset.val; activeTag = ''; renderLibrary(); }
       if (button.dataset.act) handleNoteAction(button);
       if (button.dataset.cact === 'read') openRead(button.dataset.id, button);
-      if (button.dataset.cact === 'unarch') { var c = compById(button.dataset.id); X.store.saveComp(Object.assign({}, c, { archived: false })); renderLibrary(); scheduleSync(); }
+      if (button.dataset.cact === 'unarch') { var c = compById(button.dataset.id); X.store.saveComp(Object.assign({}, c, { archived: false })); lastUndo = null; renderLibrary(); scheduleSync(); }
       if (button.dataset.read) { event.preventDefault(); handleReadAction(button); }
       if (button.hasAttribute('data-toast')) toastActions[Number(button.dataset.toast)]?.run();
       if (button.hasAttribute('data-dismiss-toast')) els.status.hidden = true;
@@ -648,7 +648,7 @@ window.XHS = window.XHS || {};
     if (event.key === 'j' || event.key === 'k') { var index = visibleNotes.findIndex(function (n) { return n.id === focusedId; }); var note = visibleNotes[Math.max(0, Math.min(visibleNotes.length - 1, index + (event.key === 'j' ? 1 : -1)))]; if (note) { focusedId = note.id; renderPreview(); var row = Array.from(els.libList.querySelectorAll('[data-note]')).find(function (el) { return el.dataset.note === note.id; }); row?.focus(); } }
     if (event.key === 'x' && focusedId) { event.preventDefault(); selectNote(focusedId, !selectedIds.has(focusedId), false, true); }
     if (event.key === 'Enter' && event.target.matches('[data-note]')) showNote(event.target.dataset.note);
-    if (event.key === 'e' && focusedId && activePlace === 'saved') { X.store.archive([focusedId]); selectedIds.delete(focusedId); renderLibrary(); scheduleSync(); }
+    if (event.key === 'e' && focusedId && activePlace === 'saved') { var archivedId = focusedId; X.store.archive([archivedId]); selectedIds.delete(archivedId); renderLibrary(); scheduleSync(); lastUndo = function () { X.store.unarchive([archivedId]); renderLibrary(); scheduleSync(); }; }
     if (event.key === 'b' && selectedIds.size) { if (innerWidth < 900) openTray(); else runConsolidate(compById(els.addToComp.value)); }
   }
   function init() {

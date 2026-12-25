@@ -42,7 +42,9 @@ async function page(options = {}) {
     update(id, patch) { notes = notes.map(note => note.id === id ? { ...note, ...patch, savedAt: stamp() } : note); },
     remove(id) { notes = notes.filter(note => note.id !== id); },
     flush: options.flush || (async () => {}), error: () => false,
-    archive() {}, unarchive() {}, source: () => 'offline'
+    archive(list) { notes = notes.map(note => list.includes(note.id) ? { ...note, archived: true, savedAt: stamp() } : note); },
+    unarchive(list) { notes = notes.map(note => list.includes(note.id) ? { ...note, archived: false, savedAt: stamp() } : note); },
+    source: () => 'offline'
   };
   const X = {
     i18n: { T: (zh, en) => en, lang: 'en', applyStatic() {} }, store,
@@ -59,7 +61,7 @@ async function page(options = {}) {
     SaveStatus: { localSave(promise) { Promise.resolve(promise).catch(() => {}); }, store: { retained() {} }, key: path => path },
     Appearance: { shortcutsOn: () => true }, MutationObserver: class { observe() {} },
     addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: true }),
-    innerWidth: 1230, innerHeight: 900, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, confirm: () => false, console
+    innerWidth: 1230, innerHeight: 900, URL, URLSearchParams, setTimeout, clearTimeout, setInterval, clearInterval, confirm: () => Boolean(options.confirm), console
   };
   context.window = context.self = context;
   vm.createContext(context);
@@ -71,7 +73,12 @@ async function page(options = {}) {
   assert.ok(X.app.ready, 'the real app must initialize before Save is exercised');
   const submit = text => { ids.get('urlInput').value = text; ids.get('captureForm').__listeners.submit[0]({ preventDefault() {} }); };
   const settle = async predicate => { for (let i = 0; i < 100; i++) { if (predicate()) return; await tick(); } throw Error('Capture did not settle'); };
-  return { X, ids, submit, settle, fetches: () => fetches };
+  for (const name of ['readDlg', 'noteDlg', 'infoDlg']) document.getElementById(name).open = false;
+  const emit = (type, event) => { for (const callback of listeners.get(type) || []) callback({ preventDefault() {}, ...event }); };
+  const query = document.querySelector;
+  const press = key => { document.querySelector = selector => selector.endsWith('[open]') ? null : query(selector); try { emit('keydown', { key, target: { closest: () => null, matches: () => false } }); } finally { document.querySelector = query; } };
+  const click = dataset => { const button = { dataset, hasAttribute: () => false }; emit('click', { target: { closest: selector => selector.startsWith('button') ? button : null } }); };
+  return { X, ids, submit, settle, press, click, fetches: () => fetches };
 }
 
 const cases = [
@@ -118,6 +125,20 @@ const cases = [
     const p = await page({ notes: [{ id: 'thin', title: 'Share title', body: 'Share text', url: 'https://example.com/retry', captureState: 'thin', tags: [], images: [], savedAt: '2026-01-01' }], fetchNote: async () => ({ title: 'Full title', body: 'Recovered full body', url: 'https://example.com/retry', tags: [], images: [] }) });
     p.submit('https://example.com/retry'); await p.settle(() => p.X.store.getAll()[0]?.body === 'Recovered full body');
     assert.equal(p.X.store.getAll()[0].id, 'thin'); assert.equal(p.X.store.getAll().length, 1);
+  }],
+  ['z after archiving with e brings that note back and keeps the last saved one', async () => {
+    const p = await page({ notes: [{ id: 'older', title: 'Older', body: 'Older note', tags: [], images: [], savedAt: '2026-01-01' }] });
+    p.submit('Freshly saved note'); await p.settle(() => p.ids.get('status').innerHTML.includes('Saved to'));
+    p.press('j'); p.press('e'); assert.equal(p.X.store.getAll().find(note => note.id === 'older').archived, true);
+    p.press('z');
+    assert.equal(p.X.store.getAll().length, 2); assert.equal(p.X.store.getAll().find(note => note.id === 'older').archived, false);
+  }],
+  ['z after deleting a note does not remove the note saved before it', async () => {
+    const p = await page({ confirm: true, notes: [{ id: 'older', title: 'Older', body: 'Older note', tags: [], images: [], savedAt: '2026-01-01' }] });
+    p.submit('Freshly saved note'); await p.settle(() => p.ids.get('status').innerHTML.includes('Saved to'));
+    p.click({ act: 'del', id: 'older' }); assert.equal(p.X.store.getAll().length, 1);
+    p.press('z');
+    assert.equal(p.X.store.getAll().length, 1);
   }],
   ['a failed browser write keeps the capture and its input', async () => {
     const p = await page({ flush: async () => { throw Error('Synthetic browser storage failure'); } }); p.submit('Keep this unsaved paste');
