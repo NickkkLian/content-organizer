@@ -79,7 +79,7 @@ The full table of design decisions, the file map and the notes worth reading in 
 
 ```bash
 python3 -m http.server 8765        # then open http://localhost:8765/?demo=1
-node check.mjs                     # 40 cases over the merge rules and the source list
+node check.mjs                     # 43 cases over the merge rules and the source list
 ```
 
 Every other check (export, stylesheet, Content-Security-Policy, models, demo assets, capture) and what each one covers is listed in [DOCS.md](DOCS.md#checks).

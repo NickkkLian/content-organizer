@@ -20,7 +20,7 @@ window.XHS = window.XHS || {};
   var DB = 'xhs_store', STORE = 'kv';
   var mem = null;                // { key: value } in-memory working copy; null = not initialised yet
   var idbOk = false;
-  var activeSource=null,documentExtra={},pendingWrites=Promise.resolve(),storageFailure=null,demoMode=false;
+  var activeSource=null,documentExtra={},syncedDoc=null,pendingWrites=Promise.resolve(),storageFailure=null,demoMode=false;
 
   function openDB(){
     return new Promise(function (res) {
@@ -197,8 +197,12 @@ window.XHS = window.XHS || {};
   }
   function replaceAllComps(list){ setComps(list || []); }
 
+  /* Set while the library on this device could not be written: what it calls the last synced version is then older than the
+     last sync, and merging against it would bring back what was taken out since. */
+  function staleKey(scope){return 'xhs_stale_v1:'+scope;}
   function storageError(error){
     storageFailure=error;
+    try{localStorage.setItem(staleKey(activeSource),'1');}catch(e){}
     if(typeof dispatchEvent==='function')dispatchEvent(new CustomEvent('clipbind-storage-error'));
   }
   function sourceScope(cfg){return cfg&&cfg.owner&&cfg.repo?encodeURIComponent(cfg.owner+'/'+cfg.repo):'offline';}
@@ -210,7 +214,7 @@ window.XHS = window.XHS || {};
   }
   function capsule(){
     const values={};ALL_KEYS.forEach(k=>{const value=mem&&k in mem?mem[k]:lsRead(k);if(value!=null&&!Array.isArray(value))throw Error('Invalid browser collection');values[k]=structuredClone(value||[]);});
-    return {version:1,values,extra:structuredClone(documentExtra)};
+    return Object.assign({version:1,values,extra:structuredClone(documentExtra)},syncedDoc&&{synced:syncedDoc});
   }
   function documentOf(value){
     checkCapsule(value);return Object.assign({version:1,updatedAt:null},value.extra,{notes:value.values[KEY],deleted:value.values[DKEY],compilations:value.values['xhs_comps_v1'],deletedComps:value.values['xhs_comps_deleted_v1']});
@@ -220,7 +224,7 @@ window.XHS = window.XHS || {};
     const normalized=X.merge.normalizeDoc(doc),extra={};Object.keys(doc).forEach(k=>{if(!['notes','deleted','compilations','deletedComps'].includes(k))extra[k]=structuredClone(doc[k]);});
     return checkCapsule({version:1,values:{[KEY]:structuredClone(normalized.notes),[DKEY]:structuredClone(normalized.deleted),xhs_comps_v1:structuredClone(normalized.compilations),xhs_comps_deleted_v1:structuredClone(normalized.deletedComps)},extra});
   }
-  function useCapsule(value){checkCapsule(value);mem=structuredClone(value.values);documentExtra=structuredClone(value.extra);storageFailure=null;}
+  function useCapsule(value){checkCapsule(value);mem=structuredClone(value.values);documentExtra=structuredClone(value.extra);syncedDoc=value.synced||null;storageFailure=null;}
   function writeFallback(key,value){
     const raw=JSON.stringify(value);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error('Browser storage readback failed');
   }
@@ -234,11 +238,12 @@ window.XHS = window.XHS || {};
     if(!idbOk||!dbHandle){writeFallback(key,value);return;}
     await new Promise((resolve,reject)=>{try{const tx=dbHandle.transaction(STORE,'readwrite');tx.objectStore(STORE).put(structuredClone(value),key);tx.oncomplete=resolve;tx.onerror=()=>reject(Error('Browser library write failed'));tx.onabort=()=>reject(Error('Browser library write aborted'));}catch(error){reject(error);}});
     const saved=await idbGet(dbHandle,key);if(JSON.stringify(saved)!==JSON.stringify(value))throw Error('Browser library readback failed');
+    localStorage.removeItem(staleKey(scope));
   }
   function persistSource(){
     const value=capsule(),scope=activeSource;
     if(demoMode)return;
-    if(!idbOk||!dbHandle){try{writeFallback(sourceKey(scope),value);storageFailure=null;}catch(error){storageError(error);throw error;}return;}
+    if(!idbOk||!dbHandle){delete value.synced;try{writeFallback(sourceKey(scope),value);storageFailure=null;}catch(error){storageError(error);throw error;}return;}
     pendingWrites=pendingWrites.catch(()=>{}).then(()=>atomicPut(scope,value)).then(()=>{storageFailure=null;},error=>{storageError(error);throw error;});
     const work=typeof HubSettingsRuntime!=='undefined'?HubSettingsRuntime.track(()=>pendingWrites):pendingWrites;void work.catch(()=>{});
   }
@@ -247,7 +252,7 @@ window.XHS = window.XHS || {};
     if(demoMode)return;
     await pendingWrites.catch(()=>{});if(storageFailure)throw storageFailure;
     const scope=sourceScope(cfg);if(activeSource===scope)return;
-    let value=await readSource(scope);
+    let value=await readSource(scope);if(value&&localStorage.getItem(staleKey(scope)))delete value.synced;
     if(!value){
       if(activeSource===null){
         const marker='co-cache-original-v1';let original=localStorage.getItem(marker);
@@ -255,21 +260,26 @@ window.XHS = window.XHS || {};
         value=original===scope?capsule():emptyCapsule();
       }else value=emptyCapsule();
     }
-    if(carry)value=toCapsule(X.merge.mergeDocs(documentOf(value),carry));
+    if(carry)value=Object.assign(toCapsule(X.merge.mergeDocs(documentOf(value),carry)),value.synced&&{synced:value.synced});
     await atomicPut(scope,value);activeSource=scope;useCapsule(value);
   }
   async function replaceSnapshot(doc){
-    const value=toCapsule(doc),scope=activeSource;if(!scope)throw Error('Browser source not ready');
+    const value=Object.assign(toCapsule(doc),{synced:structuredClone(doc)}),scope=activeSource;if(!scope)throw Error('Browser source not ready');
     await pendingWrites.catch(()=>{});
     pendingWrites=atomicPut(scope,value).then(()=>useCapsule(value),error=>{storageError(error);throw error;});
     await pendingWrites;
   }
-  async function applyMerged(doc){
-    useCapsule(toCapsule(X.merge.mergeDocs(doc,documentOf(capsule()))));persistSource();await flush();
+  // doc: what the file holds now; sent: this library as the sync took it. What was changed here meanwhile stays.
+  async function applyMerged(doc,sent){
+    useCapsule(Object.assign(toCapsule(X.merge.mergeDocs(doc,documentOf(capsule()),undefined,sent)),{synced:structuredClone(doc)}));persistSource();await flush();
   }
+  // Called before a write to the file: without an answer the write may or may not be there, so no version is known until
+  // applyMerged records one. Until then a note is taken whole from the later save, so a change taken back stays taken back.
+  // A mark beside the library, not a new copy of it: a second tab's library must not be overwritten by a save that fails.
+  async function forgetSynced(){syncedDoc=null;await flush();try{localStorage.setItem(staleKey(activeSource),'1');}catch(e){persistSource();await flush();}}
   async function retryPersistence(){storageFailure=null;persistSource();await flush();}
   X.store = {
-    document:()=>documentOf(capsule()),source:()=>activeSource,sourceScope,selectSource,replaceSnapshot,applyMerged,flush,retryPersistence,error:()=>Boolean(storageFailure),
+    document:()=>documentOf(capsule()),synced:()=>syncedDoc,forgetSynced,source:()=>activeSource,sourceScope,selectSource,replaceSnapshot,applyMerged,flush,retryPersistence,error:()=>Boolean(storageFailure),
     init: init, _idb: function(){ return idbOk; },
     getAll: getAll, save: save, update: update, remove: remove, clear: clear,
     getDeleted: getDeleted, setDeleted: setDeleted, replaceAll: replaceAll,

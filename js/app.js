@@ -466,7 +466,7 @@ window.XHS = window.XHS || {};
       ['parse.js', T('粘贴与读取', 'Paste and read'), T('Jina HTML、Jina Markdown、AllOrigins 依次尝试。网站拦截时保留分享文字和链接。', 'Try Jina HTML, Jina Markdown, then AllOrigins. Keep share text and links when reading is blocked.'), 'node check-capture.mjs'],
       ['classify.js', T('自动找主题', 'Find the topic'), T('按中文关键词评分，保存时不用选文件夹。主题随时能改。', 'Chinese keyword scoring finds a topic. Change it after saving.'), 'check-redesign.mjs'],
       ['store.js', T('保存在浏览器', 'Keep a browser copy'), T('正文、转写和图片链接放进 IndexedDB。完整备份在设置里。', 'Keep text, transcripts and image links in IndexedDB. Full backup is in Settings.'), 'settings-v2.test.mjs'],
-      ['merge.js', T('两台设备一起用', 'Merge two devices'), T('同步到自己的私有仓库。合并两边记录，保留删除记录，冲突时重读再合并。', 'Sync to a private repository. Merge records and deletion lists, then retry revision conflicts.'), 'node check.mjs · 40 cases · --break'],
+      ['merge.js', T('两台设备一起用', 'Merge two devices'), T('同步到自己的私有仓库。合并两边记录，保留删除记录，冲突时重读再合并。', 'Sync to a private repository. Merge records and deletion lists, then retry revision conflicts.'), 'node check.mjs · 43 cases · --break'],
       ['ai.js', T('整理成一篇合集', 'Bind a guide'), T('Claude 去重、保留具体信息，把每一节与来源对应。图里的菜单与价目表也能读。', 'Claude de-duplicates, keeps concrete details and links each section to its sources. Image text can be included.'), 'node check-models.mjs'],
       ['refs.js', T('沿来源读回去', 'Follow the sources'), T('全文统一编号，点引用可看原笔记。复制与 Markdown 下载共用同一套来源逻辑。', 'Shared citation numbering opens the saved note. Text copy and Markdown download use the same source resolver.'), 'node check-export.mjs'],
       ['fetch.js', T('视频留在本机处理', 'Process video locally'), T('yt-dlp 下载，faster-whisper 转写，按画面差异取帧，再由 Claude 挑出有信息的截图。登录态和媒体留在本机。示例转写是虚构脚本。', 'yt-dlp downloads, faster-whisper transcribes, frame differences find candidates, then Claude selects useful frames. Sessions and media stay local. Demo transcripts are scripted.'), 'node check-capture.mjs']
@@ -475,7 +475,7 @@ window.XHS = window.XHS || {};
       ['parse.js', T('粘贴', 'Paste'), T('先保留文字和链接，再读取原帖。失败也能继续编辑。', 'Keep text and its link before fetching. A failed read leaves an editable note.'), 'node check-capture.mjs'],
       ['fetch.js', T('读取', 'Read'), stages[0][2], stages[0][3]],
       stages[1],
-      ['merge.js', T('保存与同步', 'Store and sync'), stages[2][2] + ' ' + stages[3][2], 'node check.mjs · 40 cases · --break'],
+      ['merge.js', T('保存与同步', 'Store and sync'), stages[2][2] + ' ' + stages[3][2], 'node check.mjs · 43 cases · --break'],
       stages[4], stages[5],
       ['app.js', T('阅读', 'Reader'), T('点编号回看原笔记，在阅读处编辑，或下载带来源的全文。', 'Follow a citation to the saved note, edit where you read, or download the full guide with its sources.'), 'node check-export.mjs']
     ];

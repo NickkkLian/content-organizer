@@ -4,7 +4,9 @@
    to reconcile two versions without a server to arbitrate. The rules are:
      · union by id — an item present on either side is kept;
      · tombstones win over content — an id in either side's deleted list stays deleted, whatever the other side holds;
-     · latest savedAt wins for an id present on both sides, compared as strings (ISO timestamps sort lexically);
+     · an id present on both sides is merged field by field against the last synced version: what only one device changed is
+       kept, and a field both changed comes from the latest savedAt, compared as strings (ISO timestamps sort lexically);
+     · without a last synced version (the first sync of a device, or a write that got no answer) the latest savedAt wins as a whole;
      · the newest item comes first, so the library reads newest-first without the caller sorting.
 
    Loaded as a classic <script> in the browser (window.XHS.merge) and with require() in node (check.mjs), because the
@@ -59,29 +61,48 @@
     return out;
   }
 
-  /* One list: union by id, tombstones removed, latest savedAt wins, newest first. */
-  function mergeList(aItems, bItems, aDel, bDel) {
+  function same(x, y) { return JSON.stringify(x) === JSON.stringify(y); }
+  function later(a, b) { return String(b.savedAt || '') >= String(a.savedAt || '') ? b : a; }
+
+  /* One item both sides have. base: the item as it was when this device last synced, if that is known. */
+  function mergeItem(a, b, base) {
+    var newest = later(a, b), out = {};
+    if (!base) return newest;
+    Object.keys(Object.assign({}, a, b)).forEach(function (k) {
+      var value = same(a[k], base[k]) ? b[k] : same(b[k], base[k]) ? a[k] : newest[k];
+      if (value !== undefined) out[k] = value;
+    });
+    return out;
+  }
+
+  /* One list: union by id, tombstones removed, an item of both sides merged, newest first. */
+  function mergeList(aItems, bItems, aDel, bDel, baseItems) {
     var deleted = Array.from(new Set((aDel || []).concat(bDel || [])));
     var delSet = {};
     deleted.forEach(function (id) { delSet[id] = 1; });
-    var byId = {};
-    (aItems || []).concat(bItems || []).forEach(function (n) {
-      if (!n || !n.id || delSet[n.id]) return;
-      var ex = byId[n.id];
-      if (!ex || String(n.savedAt || '') >= String(ex.savedAt || '')) byId[n.id] = n;
-    });
+    function byIds(items) {
+      var found = {};
+      (items || []).forEach(function (n) {
+        if (!n || !n.id || delSet[n.id]) return;
+        found[n.id] = found[n.id] ? later(found[n.id], n) : n;
+      });
+      return found;
+    }
+    var byId = byIds(aItems), other = byIds(bItems), base = byIds(baseItems);
+    Object.keys(other).forEach(function (id) { byId[id] = byId[id] ? mergeItem(byId[id], other[id], base[id]) : other[id]; });
     var items = Object.keys(byId).map(function (k) { return byId[k]; })
       .sort(function (x, y) { return String(y.savedAt || '').localeCompare(String(x.savedAt || '')); });
     return { items: items, deleted: deleted };
   }
 
   /* Both lists of a document (notes and compilations) with their own tombstone lists. `now` is injectable so a test
-     can pin updatedAt; the app passes nothing and gets the current time. */
-  function mergeDocs(a, b, now) {
+     can pin updatedAt; the app passes nothing and gets the current time. base: the document both sides started from. */
+  function mergeDocs(a, b, now, base) {
     a = normalizeDoc(a);
     b = normalizeDoc(b);
-    var n = mergeList(a.notes, b.notes, a.deleted, b.deleted);
-    var c = mergeList(a.compilations, b.compilations, a.deletedComps, b.deletedComps);
+    base = normalizeDoc(base);
+    var n = mergeList(a.notes, b.notes, a.deleted, b.deleted, base.notes);
+    var c = mergeList(a.compilations, b.compilations, a.deletedComps, b.deletedComps, base.compilations);
     // unknown fields survive the merge; where both sides have one, the first document (the file just read) wins
     return Object.assign(unknownFields(b), unknownFields(a), {
       version: 1,

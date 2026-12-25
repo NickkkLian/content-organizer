@@ -125,7 +125,7 @@ window.XHS = window.XHS || {};
     var r = await fetch(contentsUrl(cfg, file), {
       method: 'PUT', headers: headers(cfg.token), body: JSON.stringify(body)
     });
-    if (!r.ok) throw syncError(function () { return T('写入失败 HTTP ','Write failed HTTP ') + r.status + (r.status === 409 ? T('（版本冲突）',' (version conflict)') : ''); });
+    if (!r.ok) throw Object.assign(syncError(function () { return T('写入失败 HTTP ','Write failed HTTP ') + r.status + (r.status === 409 ? T('（版本冲突）',' (version conflict)') : ''); }), { status: r.status });
     return r.json();
   });}
 
@@ -163,20 +163,21 @@ window.XHS = window.XHS || {};
 
     var remote = await getFile(cfg);                    // content.json
     var base = remote.missing ? await bootstrapFromLegacy(cfg) : remote.doc;
-    var merged = mergeDocs(base, localDoc());
+    var synced = X.store.synced(), sent = localDoc(), merged = mergeDocs(base, sent, undefined, synced);
 
     const nonempty=Boolean(merged.notes.length||merged.deleted.length||merged.compilations.length||merged.deletedComps.length);
     if ((remote.missing&&nonempty) || (!remote.missing&&sig(base) !== sig(merged))) {
+      await X.store.forgetSynced().catch(function () {});   // storage that fails marks itself; the file is still written
       try {
         await putFile(cfg, merged, remote.sha, remote.missing ? 'content-organizer: init from legacy' : 'content-organizer: sync');
       } catch (e) {
         var fresh = await getFile(cfg);                 // sha conflict → re-pull and merge again
         var fbase = fresh.missing ? await bootstrapFromLegacy(cfg) : fresh.doc;
-        merged = mergeDocs(fbase, localDoc());
+        sent = localDoc(); merged = mergeDocs(fbase, sent, undefined, e.status === 409 || e.status === 422 ? synced : null);   // refused: nothing was written
         await putFile(cfg, merged, fresh.sha, 'content-organizer: sync (retry)');
       }
     }
-    await X.store.applyMerged(merged);lastSynced=structuredClone(merged);
+    await X.store.applyMerged(merged,sent);lastSynced=structuredClone(merged);
     return merged;
   });}
 

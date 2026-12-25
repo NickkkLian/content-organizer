@@ -169,6 +169,24 @@ function cases(M, R) {
       t.eq(M.sig(M.mergeDocs(a, b, NOW)), M.sig(M.mergeDocs(b, a, NOW)),
            'two devices must reach the same library whichever one syncs first');
     }],
+    ['what_each_device_changed_in_one_note_is_kept_from_both', () => {
+      const base = doc({ notes: [note('a', '2026-01-01', { title: 'old title', body: 'old text' })], compilations: [{ id: 'c1', savedAt: '2026-01-01', title: 'guide', archived: false }] });
+      const phone = doc({ notes: [note('a', '2026-03-01', { title: 'new title', body: 'old text' })], compilations: [{ id: 'c1', savedAt: '2026-01-01', title: 'guide', archived: false }] });
+      const laptop = doc({ notes: [note('a', '2026-02-01', { title: 'old title', body: 'new text' })], compilations: [{ id: 'c1', savedAt: '2026-02-01', title: 'guide', archived: true }] });
+      for (const m of [M.mergeDocs(phone, laptop, NOW, base), M.mergeDocs(laptop, phone, NOW, base)]) {
+        t.eq([m.notes[0].title, m.notes[0].body, m.notes[0].savedAt], ['new title', 'new text', '2026-03-01'], 'neither device loses what only it changed');
+        t.eq(m.compilations[0].archived, true, 'the same for a guide');
+      }
+    }],
+    ['a_field_both_devices_changed_comes_from_the_later_save', () => {
+      const base = doc({ notes: [note('a', '2026-01-01', { title: 'old' })] });
+      const m = M.mergeDocs(doc({ notes: [note('a', '2026-02-01', { title: 'earlier' })] }), doc({ notes: [note('a', '2026-03-01', { title: 'later' })] }), NOW, base);
+      t.eq([m.notes[0].title, m.notes[0].savedAt], ['later', '2026-03-01'], 'there is one title, and it is the one saved last');
+    }],
+    ['a_field_removed_on_one_device_does_not_come_back', () => {
+      const base = doc({ notes: [note('a', '2026-01-01', { imagesRepo: 'x' })] }), gone = note('a', '2026-02-01');
+      t.eq('imagesRepo' in M.mergeDocs(base, doc({ notes: [gone] }), NOW, base).notes[0], false, 'removing a field is a change like any other');
+    }],
     ['property_merging_twice_changes_nothing', () => {
       const a = doc({ notes: [note('a', '2026-03-01')], deleted: ['z'] });
       const b = doc({ notes: [note('b', '2026-01-01')] });
@@ -251,9 +269,13 @@ function run(mods) {
 const BREAKS = [
   ['tombstones are ignored', 'merge', 'if (!n || !n.id || delSet[n.id]) return;', 'if (!n || !n.id) return;',
    'a_tombstone_on_one_device_deletes_the_note_on_the_other'],
-  ['the older version wins', 'merge', "if (!ex || String(n.savedAt || '') >= String(ex.savedAt || '')) byId[n.id] = n;",
-   "if (!ex || String(n.savedAt || '') <= String(ex.savedAt || '')) byId[n.id] = n;",
+  ['the older version wins', 'merge', "return String(b.savedAt || '') >= String(a.savedAt || '') ? b : a;",
+   "return String(b.savedAt || '') <= String(a.savedAt || '') ? b : a;",
    'the_newer_version_of_the_same_note_wins_from_the_left'],
+  ['a note is taken whole from one side', 'merge', 'if (!base) return newest;', 'return newest;',
+   'what_each_device_changed_in_one_note_is_kept_from_both'],
+  ['a field both changed comes from the first side', 'merge', ': newest[k];', ': a[k];',
+   'a_field_both_devices_changed_comes_from_the_later_save'],
   ['the result is not sorted', 'merge', ".sort(function (x, y) { return String(y.savedAt || '').localeCompare(String(x.savedAt || '')); });", ';',
    'the_result_is_newest_first'],
   ['the signature includes the merge time', 'merge', "return s(doc.notes) + '##'", "return String(doc.updatedAt) + s(doc.notes) + '##'",
