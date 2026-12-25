@@ -6,7 +6,7 @@ For people whose useful saved posts are scattered across two platforms. Save imm
 
 **[Try the live demo](https://nickkklian.github.io/content-organizer/?demo=1)**. It has 36 AI-written sample notes with real public place names in English and Chinese. Kyoto’s 12 sources are archived under its finished guide; the eight food notes are ready to bind. Open the Kyoto guide and follow source **[4]** to a video transcript. Selecting either prepared topic set replays its saved result. The demo labels the replay and makes no live AI request.
 
-![Clipbind: the saved compilation in reading view, with sections and numbered source references](docs/launch-reading.png)
+![Clipbind: the Kyoto guide in reading view, with its contents, text and numbered sources](docs/launch-reading.png)
 
 ## Quick start
 
