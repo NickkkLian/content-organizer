@@ -39,6 +39,8 @@ window.XHS = window.XHS || {};
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function svg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON_PATH[name] + '</svg>'; }
   function iconBtn(attrs, zh, en, name, danger) { var label = T(zh, en); return '<button class="btn btn-icon' + (danger ? ' btn--danger' : '') + '" ' + attrs + ' aria-label="' + esc(label) + '" title="' + esc(label) + '" data-tip="' + esc(label) + '">' + svg(name) + '</button>'; }
+  // Some sites hand over text with HTML entities in it. Show the character; what is saved stays as it is.
+  function plain(value) { return String(value == null ? '' : value).replace(/&(quot|#34|#39|apos|lt|gt|amp);/g, function (m, name) { return { quot: '"', '#34': '"', '#39': "'", apos: "'", lt: '<', gt: '>', amp: '&' }[name]; }); }
   function localDay(value) { var date = new Date(value); return isNaN(date) ? '' : date.toLocaleDateString(X.i18n.lang === 'zh' ? 'zh-CN' : 'en-CA', { month: 'short', day: 'numeric' }); }
   function catOf(note) {
     if (note.category) return { name: note.category, emoji: note.categoryEmoji || (note.platform === 'bili' ? '📺' : '🗂️') };
@@ -55,7 +57,7 @@ window.XHS = window.XHS || {};
   function safeImage(url) { return /^assets\/demo-covers\/[a-z0-9-]+\.(?:svg|webp)$/.test(url) || X.refs.isWebUrl(url) || /^blob:/.test(url); }
   function coverHtml(note) {
     var url = coverUrl(note), repo = (note.imagesRepo || []).find(Boolean);
-    return '<span class="cover">' + (repo && !note.demoKey ? '<img data-repo="' + esc(repo) + '" alt="' + esc(note.title) + '" width="56" height="56">' : safeImage(url) ? '<img src="' + esc(url) + '" alt="' + esc(note.title) + '" width="56" height="56" loading="lazy" referrerpolicy="no-referrer">' : svg(isVideo(note) ? 'video' : 'post')) + (isVideo(note) ? '<span class="play-mark">' + svg('video') + '</span>' : '') + '</span>';
+    return '<span class="cover">' + svg(isVideo(note) ? 'video' : 'post') + (repo && !note.demoKey ? '<img data-repo="' + esc(repo) + '"' + (X.refs.isWebUrl(url) ? ' data-orig="' + esc(url) + '"' : '') + ' alt="" width="56" height="56">' : safeImage(url) ? '<img src="' + esc(url) + '" alt="" width="56" height="56" loading="lazy" referrerpolicy="no-referrer">' : '') + (isVideo(note) ? '<span class="play-mark">' + svg('video') + '</span>' : '') + '</span>';
   }
   function renderImages(note) {
     var images = note.images || [], repo = note.imagesRepo || [], html = [];
@@ -90,6 +92,7 @@ window.XHS = window.XHS || {};
     container.append(picker); picker.querySelector('button')?.focus();
   }
   function displayText(text, query) {
+    text = plain(text);
     if (!query) return esc(text);
     var start = text.toLowerCase().indexOf(query.toLowerCase());
     return start < 0 ? esc(text) : esc(text.slice(0, start)) + '<mark>' + esc(text.slice(start, start + query.length)) + '</mark>' + esc(text.slice(start + query.length));
@@ -99,8 +102,8 @@ window.XHS = window.XHS || {};
     var query = els.search.value.trim(), match = X.library.search(note, query), video = isVideo(note);
     var expired = note.demoExpired || (note.images || []).some(X.images.isExpired), selected = selectedIds.has(note.id);
     var marker = pendingCaptures.has(note.id) ? T('读取中', 'Reading') : note.captureState === 'thin' ? T('待补正文', 'Text needed') : note.captureState === 'video-offline' ? T('视频服务离线', 'Video service offline') : expired ? T('图片待修复', 'Images expired') : video ? fmtDur(note.duration) + (note.transcript ? T(' · 有转写', ' · transcript') : T(' · 视频', ' · video')) : '';
-    return '<article class="note-row' + (focusedId === note.id ? ' is-focused' : '') + (selected ? ' is-selected' : '') + '" data-note="' + esc(note.id) + '" data-id="' + esc(note.id) + '" tabindex="0" draggable="true" aria-label="' + esc(note.title) + '">' +
-      (activePlace === 'archive' ? '<button class="btn" data-act="unarch" data-id="' + esc(note.id) + '">' + T('取出', 'Restore') + '</button>' : '<input class="selbox" type="checkbox" data-id="' + esc(note.id) + '" aria-label="' + esc(T('选择 ', 'Select ') + note.title) + '"' + (selected ? ' checked' : '') + '>') + coverHtml(note) +
+    return '<article class="note-row' + (focusedId === note.id ? ' is-focused' : '') + (selected ? ' is-selected' : '') + '" data-note="' + esc(note.id) + '" data-id="' + esc(note.id) + '" tabindex="0" draggable="true" aria-label="' + esc(plain(note.title)) + '">' +
+      (activePlace === 'archive' ? '<button class="btn" data-act="unarch" data-id="' + esc(note.id) + '">' + T('取出', 'Restore') + '</button>' : '<input class="selbox" type="checkbox" data-id="' + esc(note.id) + '" aria-label="' + esc(T('选择 ', 'Select ') + plain(note.title)) + '"' + (selected ? ' checked' : '') + '>') + coverHtml(note) +
       '<div class="row-content"><h2 class="row-title">' + displayText(note.title || T('未命名', 'Untitled'), query) + '</h2>' + (query ? '<div class="row-excerpt"><span>' + fieldLabel(match?.field) + ' · </span>' + displayText(String(match?.text || '').replace(/\s+/g, ' '), query) + '</div>' : '') + '<div class="row-meta"><span class="source-glyph" title="' + (note.platform === 'bili' ? 'Bilibili' : 'Xiaohongshu') + '">' + svg(video ? 'video' : 'post') + '</span><time>' + esc(localDay(note.capturedAt || note.savedAt)) + '</time>' + (marker ? '<span>· ' + esc(marker) + '</span>' : '') + '</div></div><button class="btn row-more" data-act="preview" data-id="' + esc(note.id) + '" aria-label="' + T('笔记操作', 'Note actions') + '">' + svg('more') + '</button>' + (pendingCaptures.has(note.id) ? '<span class="pending-bar"></span>' : '') + '</article>';
   }
   function captureMessage(note) {
@@ -138,7 +141,7 @@ window.XHS = window.XHS || {};
       }).length;
       button.title = count + T(' 篇笔记', ' notes');
     });
-    els.railGuides.innerHTML = guides.filter(function (c) { return !c.archived; }).slice(0, 4).map(function (c) { return '<button class="rail-guide" data-cact="read" data-id="' + esc(c.id) + '" draggable="false">' + svg('guide') + '<span>' + esc(c.title) + '</span></button>'; }).join('');
+    els.railGuides.innerHTML = guides.filter(function (c) { return !c.archived; }).slice(0, 4).map(function (c) { return '<button class="rail-guide" data-cact="read" data-id="' + esc(c.id) + '" draggable="false">' + svg('guide') + '<span>' + esc(plain(c.title)) + '</span></button>'; }).join('');
     moveFilters();
     document.querySelector('[data-filter-label]').textContent = T('筛选', 'Filter') + ((activePlatform !== 'all' || activeType !== 'all' || activeTag) ? ' ·' : '');
     document.querySelector('[data-tags-label]').textContent = T('标签', 'Tags');
@@ -168,16 +171,52 @@ window.XHS = window.XHS || {};
     els.libList.hidden = activePlace === 'guides';
     els.compsCard.hidden = !(activePlace === 'guides' || activePlace === 'archive' || query);
     if (activePlace !== 'guides') els.libList.innerHTML = visibleNotes.length ? visibleNotes.map(rowHtml).join('') : emptyHtml(query);
+    cutList();
     els.compList.innerHTML = matchingGuides.length ? matchingGuides.map(guideRowHtml).join('') : activePlace === 'guides' ? '<div class="empty">' + svg('book') + '<h2>' + T('把同一主题的笔记装订在一起', 'Keep a topic together') + '</h2><p>' + T('选几篇同一主题的笔记，就能整理成一篇合集。', 'Select a few notes on one topic to bind them into a guide.') + '</p></div>' : '';
     els.compCount.textContent = matchingGuides.length;
     if (!focusedId || !noteById(focusedId)) focusedId = visibleNotes[0]?.id || null;
-    renderPreview(); updateSelBar(); X.images.hydrate(els.libList);
+    renderPreview(); updateSelBar(); X.images.hydrate(els.libList); X.images.hydrate(els.compList);
     if (previousRowId && !document.querySelector('dialog[open]')) {
       var replacement = Array.from(els.libList.querySelectorAll('[data-note]')).find(function (row) { return row.dataset.note === previousRowId; });
       (focusedCheckbox ? replacement?.querySelector('.selbox') : replacement)?.focus({ preventScroll: true });
     }
   }
   function renderComps() { renderLibrary(); }
+  // A long list shows its first part; the rest comes on request. Only the display is cut: search, filters, counts and selection
+  // read every note. What the reader opened is kept until the place, a filter or the search changes.
+  var opened = { key: '', n: 0 };
+  function cutList() {
+    els.libList.parentElement.querySelector('.more-row')?.remove();
+    var rows = Array.from(els.libList.querySelectorAll('[data-note]'));
+    var key = [activePlace, activeFilter, activeTag, activePlatform, activeType, els.search.value.trim()].join('|');
+    var same = opened.key === key;
+    if (!same) opened = { key: key, n: 0 };
+    rows.forEach(function (row) { row.hidden = false; });
+    if (els.libList.hidden || !els.libList.offsetHeight) return;
+    var near = rows.filter(function (row) { return row.getBoundingClientRect().top + window.scrollY < 2.6 * window.innerHeight; }).length;
+    var n = opened.n || Math.max(12, near);
+    // a note already in focus stays reachable through a redraw
+    var at = same ? rows.findIndex(function (row) { return row.dataset.note === focusedId; }) : -1;
+    n = Math.min(rows.length, Math.max(n, at + 1));
+    if (rows.length - n <= 8) return;
+    rows.forEach(function (row, i) { row.hidden = i >= n; });
+    var bar = document.createElement('div'); bar.className = 'more-row';
+    var more = function (label, to) {
+      var button = document.createElement('button'); button.type = 'button'; button.className = 'btn'; button.textContent = label;
+      button.addEventListener('click', function () { opened.n = to; cutList(); rows[n].focus(); });
+      bar.append(button);
+    };
+    var step = Math.min(40, rows.length - n);
+    more(T('再显示 ' + step + ' 篇', 'Show ' + step + ' more'), n + step);
+    if (rows.length - n > step) more(T('全部 ' + rows.length + ' 篇', 'Show all ' + rows.length), rows.length);
+    els.libList.after(bar);
+  }
+  // j and k move through every note, the hidden ones too
+  function revealRow(row) {
+    if (!row || !row.hidden) return;
+    var rows = Array.from(els.libList.querySelectorAll('[data-note]'));
+    opened.n = rows.indexOf(row) + 1; cutList();
+  }
   function emptyHtml(query) {
     if (query) return '<div class="empty"><p>' + esc(T('没有找到「', 'Nothing found for “') + query + T('」。正文、转写和标签都搜过了。', '”. Body text, transcripts and tags were searched.')) + '</p><button class="btn" data-clear-search>' + T('清除搜索', 'Clear search') + '</button></div>';
     if (activePlace === 'archive') return '<p class="empty">' + T('整理进合集的笔记会自动放到这里。', 'Notes move here after they are bound into a guide.') + '</p>';
@@ -187,7 +226,7 @@ window.XHS = window.XHS || {};
   }
   function guideRowHtml(c) {
     var sources = X.refs.bind(c).sources, notes = (c.sourceNoteIds || []).map(noteById).filter(Boolean);
-    return '<article class="guide-row"><div class="guide-stack">' + notes.slice(0, 3).map(coverHtml).join('') + '</div><button data-cact="read" data-id="' + esc(c.id) + '"><span class="row-title">' + esc(c.title) + '</span>' + (els.search.value ? '<span class="row-excerpt">' + displayText(X.library.search(c, els.search.value)?.text || c.summary, els.search.value) + '</span>' : '') + '<span class="row-meta">' + sources.length + T(' 篇来源', ' sources') + ' · ' + esc(localDay(c.runAt || c.savedAt)) + '</span></button>' + (c.archived ? '<button class="btn" data-cact="unarch" data-id="' + esc(c.id) + '">' + T('取出', 'Restore') + '</button>' : '') + '</article>';
+    return '<article class="guide-row"><div class="guide-stack">' + notes.slice(0, 3).map(coverHtml).join('') + '</div><button data-cact="read" data-id="' + esc(c.id) + '"><span class="row-title">' + esc(plain(c.title)) + '</span>' + (els.search.value ? '<span class="row-excerpt">' + displayText(X.library.search(c, els.search.value)?.text || c.summary, els.search.value) + '</span>' : '') + '<span class="row-meta">' + sources.length + T(' 篇来源', ' sources') + ' · ' + esc(localDay(c.runAt || c.savedAt)) + '</span></button>' + (c.archived ? '<button class="btn" data-cact="unarch" data-id="' + esc(c.id) + '">' + T('取出', 'Restore') + '</button>' : '') + '</article>';
   }
   function previewHtml(note, source) {
     if (!note) return '<div class="empty">' + svg('post') + '<p>' + T('选中一篇笔记，在这里查看正文和图片。', 'Choose a note to see its text and images here.') + '</p></div>';
@@ -195,10 +234,10 @@ window.XHS = window.XHS || {};
     var secondary = '', id = esc(note.id), actions = (source ? iconBtn('data-act="open" data-id="' + id + '"', '打开原帖', 'Open original', 'open') : '') + iconBtn('data-act="copy-lib" data-id="' + id + '"', '复制 Markdown', 'Copy Markdown', 'copy');
     if (!source) secondary += iconBtn('data-act="topic" data-id="' + id + '"', '改主题', 'Change topic', 'edit') + ((note.images || []).some(X.images.isExpired) || note.demoExpired ? iconBtn('data-act="fiximg" data-id="' + id + '"', '修复图片', 'Fix images', 'fix') : '') + iconBtn('data-act="' + (note.archived ? 'unarch' : 'arch') + '" data-id="' + id + '"', note.archived ? '取出' : '归档', note.archived ? 'Restore' : 'Archive', 'archive') + iconBtn('data-act="del" data-id="' + id + '"', '删除', 'Delete', 'del', true);
     if (!source && note.captureState && !pendingCaptures.has(note.id)) secondary += '<button class="btn" data-act="retry-fetch" data-id="' + id + '">' + T('再读取一次', 'Try reading again') + '</button>';
-    var body = '<div class="note__body">' + esc(note.body) + '</div>';
+    var body = '<div class="note__body">' + esc(plain(note.body)) + '</div>';
     var metadata = '<div class="preview-meta">' + esc((note.platform === 'bili' ? 'Bilibili' : 'Xiaohongshu') + (note.author ? ' · @' + note.author : '')) + '</div><div class="tags">' + (note.tags || []).map(function (tag) { return '<span>#' + esc(tag) + '</span>'; }).join('') + '</div>';
     var editor = '<details class="note-editor"' + (note.captureState === 'thin' ? ' open' : '') + '><summary>' + T('修改正文与图片', 'Edit text and images') + '</summary><label>' + T('正文', 'Text') + '<textarea data-note-text rows="6">' + esc(draft ? draft.text : note.body) + '</textarea></label><label>' + T('图片链接', 'Image links') + '<textarea data-note-images rows="2">' + esc(draft ? draft.images : (note.images || []).filter(X.refs.isWebUrl).join('\n')) + '</textarea></label><button class="btn btn--primary" data-act="save-text" data-id="' + id + '">' + T('保存', 'Save') + '</button></details>';
-    return '<div class="preview-inner"><div class="preview-toolbar">' + actions + (secondary ? '<details class="library-menu"><summary aria-label="' + T('更多笔记操作', 'More note actions') + '">' + svg('more') + '</summary><div class="menu-items">' + secondary + '</div></details>' : '') + '</div>' + renderImages(note) + '<h2 class="preview-title">' + esc(note.title) + '</h2>' + (note.captureState ? '<p class="capture-notice">' + esc(captureMessage(note)) + (note.captureState === 'video-offline' ? '<button class="btn" data-local-help>' + T('怎么开启', 'How to start it') + '</button>' : '') + '</p>' : '') + (source ? metadata + body : innerWidth >= 900 ? metadata + body + editor : '<p class="preview-short">' + esc(String(note.body || '').slice(0, 180)) + '</p><details class="note-full"><summary>' + T('阅读全文', 'Read full note') + '</summary>' + metadata + body + (note.captureState === 'thin' ? '' : editor) + '</details>' + (note.captureState === 'thin' ? editor : '')) + renderTranscript(note, source && isVideo(note)) + (note.url ? X.refs.isWebUrl(note.url) ? '<a class="btn btn--ghost note__link" href="' + esc(note.url) + '" target="_blank" rel="noreferrer">' + svg('open') + T('打开原帖', 'Open original') + '</a>' : '<span class="note__link">' + esc(note.url) + '</span>' : '') + '</div>';
+    return '<div class="preview-inner"><div class="preview-toolbar">' + actions + (secondary ? '<details class="library-menu"><summary aria-label="' + T('更多笔记操作', 'More note actions') + '">' + svg('more') + '</summary><div class="menu-items">' + secondary + '</div></details>' : '') + '</div>' + renderImages(note) + '<h2 class="preview-title">' + esc(plain(note.title)) + '</h2>' + (note.captureState ? '<p class="capture-notice">' + esc(captureMessage(note)) + (note.captureState === 'video-offline' ? '<button class="btn" data-local-help>' + T('怎么开启', 'How to start it') + '</button>' : '') + '</p>' : '') + (source ? metadata + body : innerWidth >= 900 ? metadata + body + editor : '<p class="preview-short">' + esc(String(note.body || '').slice(0, 180)) + '</p><details class="note-full"><summary>' + T('阅读全文', 'Read full note') + '</summary>' + metadata + body + (note.captureState === 'thin' ? '' : editor) + '</details>' + (note.captureState === 'thin' ? editor : '')) + renderTranscript(note, source && isVideo(note)) + (note.url ? X.refs.isWebUrl(note.url) ? '<a class="btn btn--ghost note__link" href="' + esc(note.url) + '" target="_blank" rel="noreferrer">' + svg('open') + T('打开原帖', 'Open original') + '</a>' : '<span class="note__link">' + esc(note.url) + '</span>' : '') + '</div>';
   }
   function renderPreview() { els.preview.innerHTML = previewHtml(noteById(focusedId)); X.images.hydrate(els.preview); }
   function showNote(id) {
@@ -237,12 +276,12 @@ window.XHS = window.XHS || {};
     if (!count) return;
     paneCollapsed = false; els.main.classList.remove('pane-collapsed');
     els.selCount.textContent = T('整理 ', 'Bind ') + count + T(' 篇成合集', ' notes into a guide');
-    els.selectedStack.innerHTML = notes.map(function (note) { return '<div class="stack-item" data-stack="' + esc(note.id) + '">' + coverHtml(note) + '<span>' + esc(note.title) + '</span>' + iconBtn('data-remove-selection="' + esc(note.id) + '"', '移出选择', 'Remove from selection', 'close') + '</div>'; }).join('');
+    els.selectedStack.innerHTML = notes.map(function (note) { return '<div class="stack-item" data-stack="' + esc(note.id) + '">' + coverHtml(note) + '<span>' + esc(plain(note.title)) + '</span>' + iconBtn('data-remove-selection="' + esc(note.id) + '"', '移出选择', 'Remove from selection', 'close') + '</div>'; }).join('');
     var images = notes.reduce(function (sum, note) { return sum + Math.max((note.images || []).length, (note.imagesRepo || []).length); }, 0);
     if (els.includeImgs.dataset.selection !== Array.from(selectedIds).join(',')) { els.includeImgs.checked = images > 0; els.includeImgs.dataset.selection = Array.from(selectedIds).join(','); }
     els.imageOptionText.textContent = T('读图片里的文字 · ', 'Read image text · ') + images + T(' 张', ' images') + (images > 100 ? T('，最多读取 100 张', ', the first 100 can be read') : '');
     els.bindConsequence.textContent = T('整理后，这 ', 'After binding, these ') + count + T(' 篇会移到归档，合集里保留它们的链接。', ' notes move to the archive. The guide keeps links to them.');
-    els.guideMenu.innerHTML = X.store.getComps().filter(function (c) { return !c.archived; }).map(function (c) { return '<button class="btn" data-target-guide="' + esc(c.id) + '">' + esc(c.title) + '</button>'; }).join('') || '<p>' + T('还没有合集，可以先建一篇。', 'Create your first guide here.') + '</p>';
+    els.guideMenu.innerHTML = X.store.getComps().filter(function (c) { return !c.archived; }).map(function (c) { return '<button class="btn" data-target-guide="' + esc(c.id) + '">' + esc(plain(c.title)) + '</button>'; }).join('') || '<p>' + T('还没有合集，可以先建一篇。', 'Create your first guide here.') + '</p>';
     els.bindNotice.innerHTML = demo ? '<p>' + T('演示：回放事先整理好的结果', 'Demo: replay a prepared guide') + '</p>' + (!X.library.replaySet(notes) ? '<p>' + T('演示版只为这两组准备了结果。', 'The demo has results for these two sets.') + '</p><button class="btn" data-demo-set="kyoto">' + T('选京都 12 篇', 'Select 12 Kyoto notes') + '</button><button class="btn" data-demo-set="food">' + T('选美食 8 篇', 'Select 8 food notes') + '</button>' : '') : !X.ai.isReady() ? '<p>' + T('需要先在设置里填 Anthropic 密钥。', 'Add your Anthropic key in Settings first.') + '</p><button class="btn" data-open-ai>' + T('打开设置', 'Open Settings') + '</button>' : '';
     els.consolidateBtn.disabled = binding || (demo && (!X.library.replaySet(notes) || Boolean(els.addToComp.value)));
   }
@@ -367,7 +406,7 @@ window.XHS = window.XHS || {};
     return '<button class="margin-card" data-read="src" data-n="' + source.n + '" data-section="' + section + '">' + (note ? coverHtml(note) : '') + '<span><strong>[' + source.n + '] ' + esc(X.refs.label(source)) + '</strong></span></button>';
   }
   function compEditHtml(c) {
-    return '<input class="comp__ed-title" aria-label="' + T('合集标题', 'Guide title') + '" value="' + esc(c.title) + '"><textarea class="comp__ed-sum" aria-label="' + T('概述', 'Summary') + '" rows="3">' + esc(c.summary) + '</textarea>' + (c.sections || []).map(function (section, i) { return '<section class="read__sec"><input class="comp__ed-h" data-i="' + i + '" aria-label="' + T('板块标题', 'Section heading') + '" value="' + esc(section.heading) + '"><textarea class="comp__ed-c" data-i="' + i + '" aria-label="' + T('板块正文', 'Section text') + '" rows="10">' + esc(section.content) + '</textarea></section>'; }).join('');
+    return '<input class="comp__ed-title" aria-label="' + T('合集标题', 'Guide title') + '" value="' + esc(plain(c.title)) + '"><textarea class="comp__ed-sum" aria-label="' + T('概述', 'Summary') + '" rows="3">' + esc(plain(c.summary)) + '</textarea>' + (c.sections || []).map(function (section, i) { return '<section class="read__sec"><input class="comp__ed-h" data-i="' + i + '" aria-label="' + T('板块标题', 'Section heading') + '" value="' + esc(section.heading) + '"><textarea class="comp__ed-c" data-i="' + i + '" aria-label="' + T('板块正文', 'Section text') + '" rows="10">' + esc(section.content) + '</textarea></section>'; }).join('');
   }
   function sourceOverview(c) {
     var bound = X.refs.bind(c), videoCount = bound.sources.filter(function (source) { return isVideo(sourceNote(source, c) || {}); }).length;
@@ -376,8 +415,8 @@ window.XHS = window.XHS || {};
   function compReadHtml(c) {
     var bound = X.refs.bind(c), editing = editingCompId === c.id;
     var toc = bound.sections.map(function (section, i) { return '<li><span class="read__n">' + (i + 1) + '</span><a href="#read-sec-' + (i + 1) + '" data-read="jump" data-i="' + (i + 1) + '">' + esc(section.heading) + '</a></li>'; }).join('');
-    var body = '<h1 id="read-title">' + esc(c.title) + '</h1><p class="read-mobile-meta">' + bound.sources.length + T(' 篇来源 · ', ' sources · ') + esc(localDay(c.runAt || c.savedAt)) + '</p><p class="read__lede">' + esc(c.summary) + '</p>' + (c.images?.length ? '<div class="read__kept"><h2>' + T('合集里留下的图', 'Images kept in this guide') + '</h2>' + renderImages(c) + '</div>' : '') + bound.sections.map(function (section, i) { return '<section class="read__sec" id="read-sec-' + (i + 1) + '"><h2 tabindex="-1">' + esc(section.heading) + '</h2><div class="read__text">' + esc(section.content) + '</div><p class="read__cites">' + T('来源', 'Sources') + ' ' + section.refs.map(function (n) { return '<a href="#read-src-' + n + '" data-read="src" data-n="' + n + '">[' + n + ']</a>'; }).join(' ') + '</p></section>'; }).join('') + (!bound.sections.length ? '<p>' + T('这篇合集还没有板块。', 'This guide has no sections yet.') + '</p>' : '') + '<section class="read__all-sources"><h2>' + T('全部来源', 'All sources') + '</h2><ol>' + bound.sources.map(function (source) { return '<li id="read-src-' + source.n + '"><span class="read__n">[' + source.n + ']</span> <button class="btn" data-read="src" data-n="' + source.n + '"><span>' + esc(X.refs.label(source)) + '</span></button>' + (!source.cited ? '<span class="read__tag">' + T('并入了但没有单独标注', 'Folded in, not cited by a section') + '</span>' : '') + (!X.refs.isWebUrl(source.url) && source.url ? '<span class="note__link">' + esc(source.url) + '</span>' : '') + '</li>'; }).join('') + '</ol></section>';
-    return '<div class="read__bar"><button class="btn" data-read="close">' + svg('back') + T('回到收藏', 'Back to library') + '</button><span class="read__bar-title">' + esc(c.title) + '</span><span class="read__meta"><span>' + bound.sources.length + T(' 篇来源', ' sources') + '</span><span>' + (c.lang === 'zh' || c.lang === 'Simplified Chinese' ? T('中文', 'Chinese') : T('英文', 'English')) + '</span><span>' + esc(localDay(c.runAt || c.savedAt)) + '</span></span>' + (editing ? '<button class="btn btn--primary" data-read="save-edit">' + T('保存', 'Save') + '</button><button class="btn" data-read="cancel-edit">' + T('取消', 'Cancel') + '</button>' : '<button class="btn read-main-action" data-read="copy">' + T('复制全文', 'Copy as text') + '</button><button class="btn read-main-action" data-read="export">' + T('下载 Markdown', 'Download Markdown') + '</button><button class="btn read-main-action" data-read="trace">' + T('整理记录', 'How it was made') + '</button><button class="btn phone-contents" data-read="contents">' + T('目录', 'Contents') + '</button><details class="reader-menu"><summary aria-label="' + T('合集操作', 'Guide actions') + '">' + svg('more') + '</summary><div class="menu-items">' + [['copy', T('复制全文', 'Copy as text')], ['export', T('下载 Markdown', 'Download Markdown')], ['trace', T('整理记录', 'How it was made')], ['edit', T('编辑', 'Edit')], ['reorg', T('再整理一次', 'Re-organize')], ['add', T('加入更多笔记', 'Add notes')], [c.archived ? 'unarch' : 'arch', c.archived ? T('取出', 'Restore') : T('归档', 'Archive')], ['del', T('删除', 'Delete')]].map(function (action) { return '<button class="btn" data-read="' + action[0] + '">' + action[1] + '</button>'; }).join('') + '</div></details>') + '</div><div class="read__grid"><nav class="read__toc" aria-label="' + T('目录', 'Contents') + '"><p class="read__aside-h">' + T('目录', 'Contents') + '</p><ol>' + toc + '</ol></nav><article class="read__body">' + (editing ? '<h1 id="read-title" class="sr-only">' + T('编辑合集', 'Edit guide') + '</h1>' + compEditHtml(c) : body) + '</article><aside class="read__sources">' + sourceOverview(c) + bound.sections.map(function (section, i) { return '<div class="margin-section" data-margin="' + (i + 1) + '">' + section.refs.map(function (n) { return marginCard(bound.sources[n - 1], c, i + 1); }).join('') + '</div>'; }).join('') + '</aside></div><aside id="sourcePeek" class="source-peek" hidden></aside>';
+    var body = '<h1 id="read-title">' + esc(plain(c.title)) + '</h1><p class="read-mobile-meta">' + bound.sources.length + T(' 篇来源 · ', ' sources · ') + esc(localDay(c.runAt || c.savedAt)) + '</p><p class="read__lede">' + esc(plain(c.summary)) + '</p>' + (c.images?.length ? '<div class="read__kept"><h2>' + T('合集里留下的图', 'Images kept in this guide') + '</h2>' + renderImages(c) + '</div>' : '') + bound.sections.map(function (section, i) { return '<section class="read__sec" id="read-sec-' + (i + 1) + '"><h2 tabindex="-1">' + esc(section.heading) + '</h2><div class="read__text">' + esc(section.content) + '</div><p class="read__cites">' + T('来源', 'Sources') + ' ' + section.refs.map(function (n) { return '<a href="#read-src-' + n + '" data-read="src" data-n="' + n + '">[' + n + ']</a>'; }).join(' ') + '</p></section>'; }).join('') + (!bound.sections.length ? '<p>' + T('这篇合集还没有板块。', 'This guide has no sections yet.') + '</p>' : '') + '<section class="read__all-sources"><h2>' + T('全部来源', 'All sources') + '</h2><ol>' + bound.sources.map(function (source) { return '<li id="read-src-' + source.n + '"><span class="read__n">[' + source.n + ']</span> <button class="btn" data-read="src" data-n="' + source.n + '"><span>' + esc(X.refs.label(source)) + '</span></button>' + (!source.cited ? '<span class="read__tag">' + T('并入了但没有单独标注', 'Folded in, not cited by a section') + '</span>' : '') + (!X.refs.isWebUrl(source.url) && source.url ? '<span class="note__link">' + esc(source.url) + '</span>' : '') + '</li>'; }).join('') + '</ol></section>';
+    return '<div class="read__bar"><button class="btn" data-read="close">' + svg('back') + T('回到收藏', 'Back to library') + '</button><span class="read__bar-title">' + esc(plain(c.title)) + '</span><span class="read__meta"><span>' + bound.sources.length + T(' 篇来源', ' sources') + '</span><span>' + (c.lang === 'zh' || c.lang === 'Simplified Chinese' ? T('中文', 'Chinese') : T('英文', 'English')) + '</span><span>' + esc(localDay(c.runAt || c.savedAt)) + '</span></span>' + (editing ? '<button class="btn btn--primary" data-read="save-edit">' + T('保存', 'Save') + '</button><button class="btn" data-read="cancel-edit">' + T('取消', 'Cancel') + '</button>' : '<button class="btn read-main-action" data-read="copy">' + T('复制全文', 'Copy as text') + '</button><button class="btn read-main-action" data-read="export">' + T('下载 Markdown', 'Download Markdown') + '</button><button class="btn read-main-action" data-read="trace">' + T('整理记录', 'How it was made') + '</button><button class="btn phone-contents" data-read="contents">' + T('目录', 'Contents') + '</button><details class="reader-menu"><summary aria-label="' + T('合集操作', 'Guide actions') + '">' + svg('more') + '</summary><div class="menu-items">' + [['copy', T('复制全文', 'Copy as text')], ['export', T('下载 Markdown', 'Download Markdown')], ['trace', T('整理记录', 'How it was made')], ['edit', T('编辑', 'Edit')], ['reorg', T('再整理一次', 'Re-organize')], ['add', T('加入更多笔记', 'Add notes')], [c.archived ? 'unarch' : 'arch', c.archived ? T('取出', 'Restore') : T('归档', 'Archive')], ['del', T('删除', 'Delete')]].map(function (action) { return '<button class="btn" data-read="' + action[0] + '">' + action[1] + '</button>'; }).join('') + '</div></details>') + '</div><div class="read__grid"><nav class="read__toc" aria-label="' + T('目录', 'Contents') + '"><p class="read__aside-h">' + T('目录', 'Contents') + '</p><ol>' + toc + '</ol></nav><article class="read__body">' + (editing ? '<h1 id="read-title" class="sr-only">' + T('编辑合集', 'Edit guide') + '</h1>' + compEditHtml(c) : body) + '</article><aside class="read__sources">' + sourceOverview(c) + bound.sections.map(function (section, i) { return '<div class="margin-section" data-margin="' + (i + 1) + '">' + section.refs.map(function (n) { return marginCard(bound.sources[n - 1], c, i + 1); }).join('') + '</div>'; }).join('') + '</aside></div><aside id="sourcePeek" class="source-peek" hidden></aside>';
   }
   function alignMargins() {
     if (innerWidth < 900 || els.readDlg.classList.contains('trace-open')) return;
@@ -645,7 +684,7 @@ window.XHS = window.XHS || {};
     if (event.key === '[') { railCollapsed = !railCollapsed; els.main.classList.toggle('rail-collapsed', railCollapsed); }
     if (event.key === ']') { paneCollapsed = !paneCollapsed; els.main.classList.toggle('pane-collapsed', paneCollapsed); }
     if ((event.key === 'j' || event.key === 'k') && activePlace === 'guides') { var guides = Array.from(els.compList.querySelectorAll('[data-cact=read]')); var current = guides.indexOf(document.activeElement); guides[Math.max(0, Math.min(guides.length - 1, current + (event.key === 'j' ? 1 : -1)))]?.focus(); return; }
-    if (event.key === 'j' || event.key === 'k') { var index = visibleNotes.findIndex(function (n) { return n.id === focusedId; }); var note = visibleNotes[Math.max(0, Math.min(visibleNotes.length - 1, index + (event.key === 'j' ? 1 : -1)))]; if (note) { focusedId = note.id; renderPreview(); var row = Array.from(els.libList.querySelectorAll('[data-note]')).find(function (el) { return el.dataset.note === note.id; }); row?.focus(); } }
+    if (event.key === 'j' || event.key === 'k') { var index = visibleNotes.findIndex(function (n) { return n.id === focusedId; }); var note = visibleNotes[Math.max(0, Math.min(visibleNotes.length - 1, index + (event.key === 'j' ? 1 : -1)))]; if (note) { focusedId = note.id; renderPreview(); var row = Array.from(els.libList.querySelectorAll('[data-note]')).find(function (el) { return el.dataset.note === note.id; }); revealRow(row); row?.focus(); } }
     if (event.key === 'x' && focusedId) { event.preventDefault(); selectNote(focusedId, !selectedIds.has(focusedId), false, true); }
     if (event.key === 'Enter' && event.target.matches('[data-note]')) showNote(event.target.dataset.note);
     if (event.key === 'e' && focusedId && activePlace === 'saved') { var archivedId = focusedId; X.store.archive([archivedId]); selectedIds.delete(archivedId); renderLibrary(); scheduleSync(); lastUndo = function () { X.store.unarchive([archivedId]); renderLibrary(); scheduleSync(); }; }

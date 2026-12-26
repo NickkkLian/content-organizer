@@ -176,6 +176,8 @@ window.XHS = window.XHS || {};
   }
 
   function imgDead(img){
+    // a list cover that will not load gives way to nothing but its box; the sentence below is for the gallery
+    if (img.closest('.cover')) { img.remove(); return; }
     var a = img.closest('a');
     var box = document.createElement('span');
     box.className = 'img-dead';
@@ -193,7 +195,7 @@ window.XHS = window.XHS || {};
   // <img data-fb> (error does not bubble; it is caught on the way down)
   document.addEventListener('error', function (e) {
     var t = e.target;
-    if (t && t.tagName === 'IMG' && t.hasAttribute('data-fb')) imgFallback(t);
+    if (t && t.tagName === 'IMG' && (t.hasAttribute('data-fb') || t.closest('.cover'))) imgFallback(t);
   }, true);
 
   // Store the AI-selected base64 frames under xhs-images/<key>/; returns the repo paths (imagesRepo of the video note)
