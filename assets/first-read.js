@@ -3,7 +3,7 @@
 (function(){
   const loaded=new Set(),blocked=new Set();let retry=null, translate=null;const retries=new Map();
   const style=document.createElement('style');
-  style.textContent='body[data-read-blocked]{display:block!important;min-height:100vh} body[data-read-blocked] > :not(#read-recovery):not(script):not(style):not(dialog[open]){display:none!important} #read-recovery{max-width:36rem;margin:10vh auto;padding:24px;font:inherit;overflow-wrap:anywhere} #read-recovery button{font:inherit;padding:10px 18px;cursor:pointer;margin:0 12px 12px 0}';
+  style.textContent='body[data-read-blocked]{display:block!important;min-height:100vh} body[data-read-blocked] > :not(#read-recovery):not(script):not(style):not(dialog[open]){display:none!important} #read-recovery{max-width:36rem;margin:10vh auto;padding:24px;font:inherit;font-size:.9375rem;line-height:1.6;overflow-wrap:anywhere} #read-recovery h1{margin:0 0 .5rem;font-size:1.375rem;line-height:1.3} #read-recovery p{margin:0 0 1.25rem;color:var(--ink-2)} #read-recovery button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border:0;border-radius:.375rem;background:var(--ink);color:var(--panel);cursor:pointer;margin:0 12px 12px 0}';
   document.head.append(style);document.addEventListener('keydown',e=>{if(blocked.size&&(e.metaKey||e.ctrlKey)&&/^[sn]$/i.test(e.key)){e.preventDefault();e.stopImmediatePropagation();}},true);
   function clear(){document.body.removeAttribute('data-read-blocked');document.getElementById('read-recovery')?.remove();}
   /* 'auth' = GitHub refused the token (401/403, or no token); 'offline'; 'timeout'; '' = unknown (today's plain text). */

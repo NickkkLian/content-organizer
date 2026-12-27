@@ -11,12 +11,12 @@
     for (var field of fields) {
       var text = Array.isArray(note[field]) ? note[field].join(' ') : String(note[field] || '');
       var position = text.toLocaleLowerCase().indexOf(q);
-      if (position >= 0) return { field: field, text: text.slice(Math.max(0, position - 24), position + q.length + 110) };
+      if (position >= 0) return { field: field, text: text.slice(Math.max(0, position - 10), position + q.length + 110) };
     }
     for (var section of note.sections || []) {
       var text = section.heading + '\n' + section.content;
       var position = text.toLocaleLowerCase().indexOf(q);
-      if (position >= 0) return { field: 'body', text: text.slice(Math.max(0, position - 24), position + q.length + 110) };
+      if (position >= 0) return { field: 'body', text: text.slice(Math.max(0, position - 10), position + q.length + 110) };
     }
     return null;
   }

@@ -8,8 +8,8 @@
 <script>/* appearance boot — runs before any stylesheet so the stored palette and light/dark apply on the first paint */(function(){try{var d=document.documentElement,L=window.localStorage,t=L.getItem(HubSettingsContract.preferenceKey("nl-theme")),s=L.getItem(HubSettingsContract.preferenceKey("nl-scheme"));if(s===null){var o=L.getItem(HubSettingsContract.preferenceKey("theme"))||L.getItem(HubSettingsContract.preferenceKey("qm-theme"));if(o==='dark'||o==='light')s=o;}if(t==='paper'||t==='ink')d.setAttribute('data-theme',t);if(s==='dark'||s==='light')d.setAttribute('data-scheme',s);}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Clipbind — one library for what you save on Xiaohongshu and Bilibili, and an AI step that binds a pile of saved clips into one de-duplicated, sectioned write-up. Private-repo sync; keys never leave the browser.">
-<meta name="theme-color" content="#ece8e1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1d20" media="(prefers-color-scheme: dark)">
 <title>Clipbind</title>
 <link rel="icon" href="assets/app-logo/logo.svg" type="image/svg+xml">
 <link rel="icon" href="assets/app-logo/32.png" sizes="32x32" type="image/png">
@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="assets/fonts/noto-serif-sc.css">
 <link rel="stylesheet" href="assets/fonts/source-serif-4.css">
-<link rel="stylesheet" href="design-tokens.css?v=b7870071f6c0">
+<link rel="stylesheet" href="design-tokens.css?v=3009f0b75e03">
 <link rel="stylesheet" href="assets/settings-standard/panel.css?v=ea33c6c10c9a">
 <link rel="stylesheet" href="assets/settings-adapter.css?v=2355dcedd2ca">
 <link rel="stylesheet" href="assets/settings-standard/entry.css">
@@ -26,11 +26,11 @@
 <link rel="stylesheet" href="assets/settings-standard/save-status.css">
 <link rel="stylesheet" href="assets/save-status-owned.css?v=7fa6c6fd2428">
 <script src="assets/settings-standard/save-status.js"></script>
-<script src="assets/save-status-owned.js?v=a457418fde1e"></script>
+<script src="assets/save-status-owned.js?v=e693fcf1e891"></script>
 <script src="assets/github-request-limit.js?v=97c43397e255"></script>
-<script src="assets/first-read.js?v=36b1d40195b0"></script>
+<script src="assets/first-read.js?v=2774780a2a30"></script>
 <link rel="stylesheet" href="assets/settings-standard/scale.css?v=be790ba24be6">
-<link rel="stylesheet" href="styles.css?v=c7ff59ce9b20">
+<link rel="stylesheet" href="styles.css?v=b8fcb8f82a24">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -55,7 +55,7 @@
   <section class="list-column" aria-label="Notes and guides">
     <form id="captureForm" class="capture"><div class="capture-field"><input id="urlInput" type="text" autocomplete="off" aria-label="Paste a link or share text"><button id="pasteBtn" type="button" class="btn btn--ghost">Paste</button><button type="button" class="btn btn--ghost demo-capture" data-demo-capture hidden>Try a sample save</button></div><button id="fetchBtn" type="submit" class="btn btn--primary">Save</button></form>
     <div class="phone-nav"><nav id="phonePlaces" class="phone-places" aria-label="Library"></nav><div id="phoneScroll" class="phone-scroll"><div id="phoneTopics" class="phone-topics"></div></div><div id="phoneFilters"></div></div>
-    <div class="pile-head"><div id="pileTitle" class="pile-title"></div><div class="pile-actions"><button id="selectAll" class="btn btn--ghost">Select all</button><span id="pileGuide" class="muted"></span><details class="library-menu"><summary aria-label="Library tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/></svg></summary><div class="menu-items"><button class="btn desktop-only" data-toggle-rail>Hide sidebar</button><button class="btn desktop-only" data-toggle-pane>Hide preview</button><button id="exportMd" class="btn">Download notes (Markdown)</button><button id="exportJson" class="btn">Download notes (JSON)</button><button id="fixAllBtn" class="btn">Fix all images</button><button id="archToggle" class="btn">Archive <span id="archCount"></span></button><button id="compArchToggle" class="btn">Archived guides <span id="compArchCount"></span></button></div></details></div></div>
+    <div class="pile-head"><div id="pileTitle" class="pile-title"></div><div class="pile-actions"><button id="selectAll" class="btn btn--ghost">Select all</button><span id="pileGuide" class="muted"></span><details class="library-menu"><summary aria-label="Library tools"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/></svg></summary><div class="menu-items"><button class="btn desktop-only" data-toggle-rail>Hide sidebar</button><button class="btn desktop-only" data-toggle-pane>Hide preview</button><button id="exportMd" class="btn">Download notes (Markdown)</button><button id="exportJson" class="btn">Download notes (JSON)</button><button id="fixAllBtn" class="btn">Fix all images</button></div></details></div></div>
     <div id="libCount" class="sr-only"></div>
     <div id="libList" class="lib__list"></div>
     <section id="compsCard" hidden><span id="compCount" class="sr-only"></span><div id="compList" class="lib__list"></div></section>
@@ -90,8 +90,8 @@
 <script src="js/fetch.js"></script>
 <script src="js/ai.js"></script>
 <script src="demo/data.js?v=95d7357b4f50"></script>
-<script src="js/library.js?v=aab45affa555"></script>
-<script src="js/app.js?v=c4e1200f483e"></script>
+<script src="js/library.js?v=5b4540c275f9"></script>
+<script src="js/app.js?v=355ca8bce97d"></script>
 <script>
   /* the family's light/dark control and Settings dialog; the app's own connection settings are the ⚙ inside the library */
   // Canonical Settings owns the theme control.
@@ -108,7 +108,7 @@
 <script src="assets/settings-standard/adapter-helpers.js?v=d75a33231bda"></script>
 <script src="assets/settings-standard/field-group.js?v=7dd5fcf6b6ac"></script>
 <script src="assets/clipbind-backup.js"></script>
-<script src="assets/settings-adapter.js?v=7de4313a099a"></script>
+<script src="assets/settings-adapter.js?v=03e316c96614"></script>
 <script src="assets/settings-standard/panel.js?v=6158b37e29cb"></script>
 </body>
 </html>
