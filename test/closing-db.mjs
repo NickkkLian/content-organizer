@@ -2,10 +2,11 @@
 // iPhone does that to a page in the background), and a localStorage beside it. Both outlive a page; page() gives the next one.
 import vm from 'node:vm';
 export function storage() {
-  const databases = new Map(), local = new Map(), open = new Set(); let refuse = 0;
+  const databases = new Map(), local = new Map(), open = new Set(); let refuse = 0, silent = false; const held = [];
   const indexedDB = {deleteDatabase(name) { databases.delete(name); return {}; }, open(name) {
     const request = {};
-    setTimeout(() => {
+    const answer = () => {
+      if (silent) return held.push(answer);   // neither an answer nor an error, until answer() is called
       if (refuse > 0) { refuse--; request.error = new Error('refused'); return request.onerror?.({target: request}); }
       const fresh = !databases.has(name); if (fresh) databases.set(name, new Map()); const stores = databases.get(name);
       const connection = {ended: false, objectStoreNames: {contains: (s) => stores.has(s)}, createObjectStore(s, o) { stores.set(s, {path: o?.keyPath, rows: new Map()}); }, close() { this.ended = true; open.delete(this); },
@@ -23,10 +24,11 @@ export function storage() {
           setTimeout(next, 0); return t;
         }};
       open.add(connection); request.result = connection; if (fresh) request.onupgradeneeded?.({target: request}); request.onsuccess?.({target: request});
-    }, 0);
+    };
+    setTimeout(answer, 0);
     return request;
   }};
   const localStorage = {getItem: (k) => local.has(k) ? local.get(k) : null, setItem: (k, v) => { local.set(k, String(v)); }, removeItem: (k) => { local.delete(k); }, key: (i) => [...local.keys()][i] ?? null, get length() { return local.size; }};
-  return {local, databases, endConnections() { for (const c of open) c.ended = true; open.clear(); }, refuseOpens(n) { refuse = n; },
+  return {local, databases, endConnections() { for (const c of open) c.ended = true; open.clear(); }, refuseOpens(n) { refuse = n; }, silence() { silent = true; }, answer() { silent = false; held.splice(0).forEach((run) => run()); },
     page(more = {}) { const c = vm.createContext({indexedDB, localStorage, setTimeout, clearTimeout, structuredClone, TextEncoder, console: {warn() {}, log() {}}, ...more}); c.window = c; return c; }};
 }

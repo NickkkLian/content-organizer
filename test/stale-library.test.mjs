@@ -12,7 +12,7 @@ const doc = (title, savedAt) => ({ version: 1, updatedAt: null, notes: [{ id: 'a
 
 /** One browser: `page()` opens the app again on the same storage. */
 function browser(fetch) {
-  const kept = new Map(), small = new Map(), state = { broken: false };
+  const kept = new Map(), small = new Map(), state = { broken: false, silent: false };
   const localStorage = { getItem: k => small.get(k) ?? null, setItem: (k, v) => { small.set(k, String(v)); }, removeItem: k => { small.delete(k); } };
   const later = (o, name) => { queueMicrotask(() => o[name]?.()); return o; };
   const db = { createObjectStore() {}, transaction() {
@@ -21,7 +21,7 @@ function browser(fetch) {
     return later(tx, 'oncomplete');
   } };
   const page = async () => {
-    const w = { localStorage, structuredClone, URLSearchParams, location: { search: '', hostname: 'localhost' }, console, indexedDB: { open: () => later({ result: db }, 'onsuccess') },
+    const w = { localStorage, structuredClone, URLSearchParams, location: { search: '', hostname: 'localhost' }, console, indexedDB: { open: () => (state.silent ? {} : later({ result: db }, 'onsuccess')) }, setTimeout: (run, ms, ...a) => setTimeout(run, ms / 50, ...a),
       fetch, TextEncoder, TextDecoder, btoa, atob, HubSettingsRuntime: { track: f => f(), fileRead() {} }, SaveStatus: { run: (file, again, write) => write() } };
     w.window = w.self = w; vm.createContext(w); code.forEach(c => vm.runInContext(c, w));
     await w.XHS.store.init(); await w.XHS.store.selectSource(CFG);
@@ -81,6 +81,14 @@ test('a title taken back after a save that got no answer does not return at the 
   hub.answer = () => '';
   const q = await b.page(); await q.sync.sync();
   assert.deepEqual([q.store.getAll()[0].title, hub.file.notes[0].title], ['start', 'start']);
+});
+
+test('the connection ended and a new one never answers: the change still reaches GitHub, and the page knows that this device has not kept it', async () => {
+  const hub = github(doc('start', '2026-01-01T00:00:00.000Z')), b = browser(hub.fetch), p = await b.page();
+  await p.sync.sync(); b.state.broken = b.state.silent = true;
+  p.store.update('a', { title: 'Dinner' });
+  await Promise.race([p.sync.sync().catch(() => {}), new Promise(r => setTimeout(r, 1000))]);
+  assert.equal(hub.file.notes[0].title, 'Dinner'); assert.equal(p.store.error(), true);
 });
 
 test('another device writing in the same moment still keeps both changes', async () => {

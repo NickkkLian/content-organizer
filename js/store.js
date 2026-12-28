@@ -33,11 +33,20 @@ window.XHS = window.XHS || {};
     });
   }
   // A browser may end the connection in the middle of a session (an iPhone does that to a page in the background): once more with a new one.
+  // At most 3 seconds for its answer: the write to the cloud waits for this one. Writes that come meanwhile share the opening, and after the
+  // 3 seconds they fail at once; an answer that comes late is used by the next. (Not in openDB: at the start "no answer" would look like "no library".)
+  var reopening = null;
+  function reopen(){
+    return reopening = reopening || Promise.race([
+      openDB().then(function (db) { reopening = null; if (db) dbHandle = db; return db; }),
+      new Promise(function (res) { setTimeout(res, 3000, null); })
+    ]);
+  }
   // work(tx) runs in the same step in which the transaction begins, and gives a promise.
   async function transact(mode, work){
     var tx;
     try { tx = dbHandle.transaction(STORE, mode); }
-    catch (e) { var db = await openDB(); if (!db) throw e; dbHandle = db; tx = db.transaction(STORE, mode); }
+    catch (e) { var db = await reopen(); if (!db) throw e; tx = db.transaction(STORE, mode); }
     return work(tx);
   }
   /* ⚠️ put and get must stay separate. A previous shared helper used
