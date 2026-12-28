@@ -32,27 +32,32 @@ window.XHS = window.XHS || {};
       r.onblocked = function () { res(null); };
     });
   }
+  // A browser may end the connection in the middle of a session (an iPhone does that to a page in the background): once more with a new one.
+  // work(tx) runs in the same step in which the transaction begins, and gives a promise.
+  async function transact(mode, work){
+    var tx;
+    try { tx = dbHandle.transaction(STORE, mode); }
+    catch (e) { var db = await openDB(); if (!db) throw e; dbHandle = db; tx = db.transaction(STORE, mode); }
+    return work(tx);
+  }
   /* ⚠️ put and get must stay separate. A previous shared helper used
      `result === undefined ? true : result` so that put could report success — which made a
      missing key on get also return true; callers believed they had data, skipped the fallback,
      and the whole chain failed silently. */
-  function idbGet(db, key){
-    return new Promise(function (res) {
-      try {
-        var r = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-        r.onsuccess = function () { res(r.result === undefined ? null : r.result); };
-        r.onerror = function () { res(null); };
-      } catch (e) { res(null); }
-    });
+  function idbRead(key){                          // rejects when the library cannot be read: that is not an empty library
+    return transact('readonly', function (tx) { return new Promise(function (res, rej) {
+      var r = tx.objectStore(STORE).get(key);
+      r.onsuccess = function () { res(r.result === undefined ? null : r.result); };
+      r.onerror = function () { rej(Error('Browser library read failed')); };
+    }); });
   }
-  function idbPut(db, key, val){
-    return new Promise(function (res) {
-      try {
-        var r = db.transaction(STORE, 'readwrite').objectStore(STORE).put(val, key);
-        r.onsuccess = function () { res(true); };
-        r.onerror = function () { res(false); };
-      } catch (e) { res(false); }
-    });
+  function idbGet(key){ return idbRead(key).catch(function () { return null; }); }
+  function idbPut(key, val){
+    return transact('readwrite', function (tx) { return new Promise(function (res) {
+      var r = tx.objectStore(STORE).put(val, key);
+      r.onsuccess = function () { res(true); };
+      r.onerror = function () { res(false); };
+    }); }).catch(function () { return false; });
   }
   function lsRead(key){
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
@@ -71,13 +76,13 @@ window.XHS = window.XHS || {};
         ALL_KEYS.forEach(function (k) { mem[k] = lsRead(k); });
         return { migrated: 0, idb: false };
       }
-      return Promise.all(ALL_KEYS.map(function (k) { return idbGet(db, k); })).then(function (vals) {
+      return Promise.all(ALL_KEYS.map(function (k) { return idbGet(k); })).then(function (vals) {
         var migrated = 0, moves = [];
         ALL_KEYS.forEach(function (k, i) {
           if (vals[i] != null) { mem[k] = vals[i]; return; }
           var fromLS = lsRead(k);                 // not in IndexedDB → migrate from localStorage
           mem[k] = fromLS;
-          if (fromLS != null) moves.push(idbPut(db, k, fromLS).then(function (ok) {
+          if (fromLS != null) moves.push(idbPut(k, fromLS).then(function (ok) {
             // ⚠️ Remove from localStorage only **after** the write succeeded, or one failure loses the data
             if (ok) { try { localStorage.removeItem(k); migrated++; } catch (e) {} }
           }));
@@ -92,7 +97,7 @@ window.XHS = window.XHS || {};
     if (mem) mem[key] = val;
     if(activeSource){persistSource();return;}
     if (idbOk && dbHandle) {
-      idbPut(dbHandle, key, val).then(function (ok) {
+      idbPut(key, val).then(function (ok) {
         if (!ok) console.warn('IndexedDB write failed; data is still in memory and in the cloud:', key);
       });
       return;
@@ -229,15 +234,15 @@ window.XHS = window.XHS || {};
     const raw=JSON.stringify(value);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error('Browser storage readback failed');
   }
   async function readSource(scope){
-    const key=sourceKey(scope),value=idbOk&&dbHandle?await idbGet(dbHandle,key):lsRead(key);
+    const key=sourceKey(scope),value=idbOk&&dbHandle?await idbRead(key):lsRead(key);
     return value==null?null:checkCapsule(value);
   }
   async function atomicPut(scope,value){
     if(demoMode)return;
     const key=sourceKey(scope);
     if(!idbOk||!dbHandle){writeFallback(key,value);return;}
-    await new Promise((resolve,reject)=>{try{const tx=dbHandle.transaction(STORE,'readwrite');tx.objectStore(STORE).put(structuredClone(value),key);tx.oncomplete=resolve;tx.onerror=()=>reject(Error('Browser library write failed'));tx.onabort=()=>reject(Error('Browser library write aborted'));}catch(error){reject(error);}});
-    const saved=await idbGet(dbHandle,key);if(JSON.stringify(saved)!==JSON.stringify(value))throw Error('Browser library readback failed');
+    await transact('readwrite',tx=>new Promise((resolve,reject)=>{try{tx.objectStore(STORE).put(structuredClone(value),key);tx.oncomplete=resolve;tx.onerror=()=>reject(Error('Browser library write failed'));tx.onabort=()=>reject(Error('Browser library write aborted'));}catch(error){reject(error);}}));
+    const saved=await idbRead(key);if(JSON.stringify(saved)!==JSON.stringify(value))throw Error('Browser library readback failed');
     localStorage.removeItem(staleKey(scope));
   }
   function persistSource(){
