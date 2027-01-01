@@ -68,7 +68,7 @@ node check-models.mjs              # every AI request names Claude Opus 5.5, Son
 node check-redesign.mjs            # classification, search, tag counts and bilingual replay data
 node check-demo-assets.mjs         # unique WebP covers, file hashes, size and provenance
 node check-capture.mjs             # normal Save form, concurrent captures, offline video and failed writes
-node --test test/*.test.mjs        # Settings contracts and migration; a library the device could not write; a write without an answer
+node --test test/*.test.mjs        # Settings contracts and migration; a library the device could not write; a write without an answer; what a search leaves in the archive
 ```
 
 In `js/refs.js`, the four decisions listed under "The reading view" in the README (URL as identity, numbering by first appearance, dropping a source with neither URL nor title, listing uncited notes) are also the four breaks `node check.mjs --break` makes in it.

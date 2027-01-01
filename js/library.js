@@ -20,6 +20,10 @@
     }
     return null;
   }
+  // How many archived records a search finds; fits is the filter that is on.
+  function archived(records, query, fits) {
+    return String(query || '').trim() ? records.filter(function (r) { return r.archived && (!fits || fits(r)) && search(r, query); }).length : 0;
+  }
   function tags(notes) {
     var counts = new Map();
     notes.forEach(function (note) {
@@ -36,5 +40,5 @@
     }
     return null;
   }
-  return { search: search, tags: tags, replaySet: replaySet };
+  return { search: search, archived: archived, tags: tags, replaySet: replaySet };
 });

@@ -169,11 +169,13 @@ window.XHS = window.XHS || {};
     els.selectAll.textContent = T('全选', 'Select all');
     els.pileTitle.title = pile.length ? T('最近保存 ', 'Latest save ') + localDay(pile[0].savedAt) : '';
     var phoneAll = document.querySelector('[data-phone-select-all]'); if (phoneAll) phoneAll.textContent = T('全选', 'Select all');
+    var archived = activePlace !== 'archive' && query ? archivedHits(query) : 0;
+    var nothing = !visibleNotes.length && !(query && matchingGuides.length);
     els.pileGuide.textContent = '';
     els.libCount.textContent = visibleNotes.length;
     els.libList.hidden = activePlace === 'guides';
     els.compsCard.hidden = !(activePlace === 'guides' || activePlace === 'archive' || query);
-    if (activePlace !== 'guides') els.libList.innerHTML = visibleNotes.length ? visibleNotes.map(rowHtml).join('') : emptyHtml(query);
+    if (activePlace !== 'guides') els.libList.innerHTML = (archived && !nothing ? '<div class="more-row">' + archiveButton(archived) + '</div>' : '') + (visibleNotes.length ? visibleNotes.map(rowHtml).join('') : nothing ? emptyHtml(query, archived) : '');
     cutList('notes', listRows('notes').find(function (row) { return row.dataset.note === focusedId; }));
     els.compList.innerHTML = matchingGuides.length ? matchingGuides.map(guideRowHtml).join('') : activePlace === 'guides' ? '<div class="empty">' + svg('book') + '<h2>' + T('把同一主题的笔记装订在一起', 'Keep a topic together') + '</h2><p>' + T('选几篇同一主题的笔记，就能整理成一篇合集。', 'Select a few notes on one topic to bind them into a guide.') + '</p></div>' : '';
     els.compCount.textContent = matchingGuides.length;
@@ -224,9 +226,14 @@ window.XHS = window.XHS || {};
     if (!row || !row.hidden) return;
     opened[kind].n = listRows(kind).indexOf(row) + 1; cutList(kind);
   }
-  function emptyHtml(query) {
+  // What the same search would show in the archive: a search of the saved notes says what it left out.
+  function archivedHits(query) {
+    return X.library.archived(X.store.getAll(), query, function (note) { return (activePlatform === 'all' || (note.platform || 'xhs') === activePlatform) && (activeType === 'all' || (activeType === 'video') === isVideo(note)); }) + X.library.archived(X.store.getComps(), query);
+  }
+  function archiveButton(n) { return '<button class="btn" data-place="archive">' + T('归档里还有 ' + n + ' 条', n.toLocaleString() + ' more in the archive') + '</button>'; }
+  function emptyHtml(query, archived) {
     if (firstRead()) return '<p class="empty">' + T('正在读取…', 'Loading…') + '</p>';
-    if (query) return '<div class="empty"><p>' + esc(T('没有找到「', 'Nothing found for “') + query + T('」', '”')) + '</p><button class="btn" data-clear-search>' + T('清除搜索', 'Clear search') + '</button></div>';
+    if (query) return '<div class="empty"><p>' + esc((archived ? T('收藏里没有「', 'Nothing in Saved for “') : T('没有找到「', 'Nothing found for “')) + query + T('」', '”')) + '</p>' + (archived ? archiveButton(archived) + ' ' : '') + '<button class="btn" data-clear-search>' + T('清除搜索', 'Clear search') + '</button></div>';
     if (activePlace === 'archive') return '<p class="empty">' + T('整理进合集的笔记会自动放到这里。', 'Notes move here after they are bound into a guide.') + '</p>';
     var guide = X.store.getComps().find(function (c) { return c.sourceNoteIds?.some(function (id) { return catOf(noteById(id) || {}).name === activeFilter; }); });
     if (guide) return '<div class="empty"><p>' + esc(T('这一堆都整理进《', 'This pile is bound into “') + guide.title + T('》了', '”')) + '</p><button class="btn btn--primary" data-cact="read" data-id="' + esc(guide.id) + '">' + T('打开合集', 'Open guide') + '</button></div>';
